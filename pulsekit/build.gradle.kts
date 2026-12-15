@@ -20,7 +20,7 @@ val generateSdkVersion = tasks.register("generateSdkVersion") {
 }
 
 kotlin {
-    listOf(macosArm64(), macosX64(), linuxX64(), linuxArm64()).forEach { t ->
+    listOf(macosArm64(), linuxX64(), linuxArm64()).forEach { t ->
         // SQLDelight's native driver needs the system library at link time and does not
         // propagate the option; the smoke binary exists for the integration test.
         t.binaries.configureEach { linkerOpts("-lsqlite3") }
@@ -43,7 +43,7 @@ kotlin {
     // host's Kotlin version stops mattering. Dynamic rather than static: each Kotlin/Native
     // framework carries its own runtime, and two static ones in one binary collide at link time.
     val iosTargets = listOf(iosArm64(), iosSimulatorArm64(), iosX64())
-    val appleTargets = iosTargets + listOf(macosArm64(), macosX64())
+    val appleTargets = iosTargets + listOf(macosArm64())
     appleTargets.forEach { target ->
         target.compilations.getByName("main").cinterops.apply {
             // See src/nativeInterop/cinterop/dyld.def — image slide for the crash handler and the
