@@ -1,0 +1,63 @@
+package pulse
+
+import java.nio.file.Files
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
+import neton.io.net.runReactor
+import pulse.core.PulseConfig
+import pulse.core.UpdateAction
+
+/** Keep independent clients alive while the local Neton service drains and restarts. */
+class LiveRecoveryTest {
+    @Test
+    fun replayAcrossRestarts() {
+        val port = requireNotNull(System.getenv("PULSE_TEST_PORT")).toInt()
+        val run = requireNotNull(System.getenv("PULSE_TEST_RUN"))
+        val seconds = requireNotNull(System.getenv("PULSE_TEST_SECONDS")).toInt()
+        require(port in 1024..65535 && seconds in 30..3600)
+        require(run.matches(Regex("[a-z0-9]{4,24}")))
+        val directory = Files.createTempDirectory("pulse-recovery").toFile()
+        try {
+            runReactor {
+                withTimeout((seconds + 120) * 1000L) {
+                    coroutineScope {
+                        for (id in 1..3) launch {
+                            val config = PulseConfig(
+                                projectId = "pulse_ab25_$id",
+                                endpoint = "tcp://127.0.0.1:$port",
+                                platform = "android",
+                                packageName = "com.example.ab$id",
+                                buildNumber = 1,
+                                appVersion = "1.0",
+                                storageDir = directory.resolve(id.toString()).absolutePath,
+                                flushIntervalMs = 500,
+                            )
+                            val client = Pulse.start(this, config)
+                            try {
+                                val expected = if (id == 1) UpdateAction.Forced else UpdateAction.Optional
+                                assertEquals(expected, client.awaitUpdate(10_000).action)
+                                repeat(seconds) { index ->
+                                    client.track("soak_${run}_${id}_$index", mapOf("client" to "$id"))
+                                    delay(1000)
+                                }
+                                repeat(30) {
+                                    client.client.flushOnce()
+                                    delay(200)
+                                }
+                                assertEquals(expected, client.client.checkForUpdate().action)
+                            } finally {
+                                client.stop()
+                            }
+                        }
+                    }
+                }
+            }
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+}
