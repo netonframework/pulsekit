@@ -137,6 +137,13 @@ kotlin {
         }
         // The JVM has no SQLite of its own: Android hands the SDK its framework driver (see
         // pulse.host.HostEnvironment); tests use the JDBC driver.
+        if (providers.gradleProperty("liveIngest").orNull == "true") {
+            jvmTest.get().kotlin.srcDir(rootProject.file("tools/ingest"))
+            tasks.named("jvmTest") {
+                outputs.upToDateWhen { false }
+                outputs.doNotCacheIf("Requires a live ingest server") { true }
+            }
+        }
         jvmTest.dependencies {
             implementation("app.cash.sqldelight:sqlite-driver:2.2.1")
         }
