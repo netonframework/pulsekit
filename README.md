@@ -360,6 +360,8 @@ pnpm dev
 - **macOS / Linux**：存在核心、传输和测试目标，不等于已提供与移动端同等完整的桌面应用监控产品。
 - **待扩展**：留存/漏斗/路径/渠道归因、Web/鸿蒙 SDK、聚合推送、完整 OOM/ANR 与网络性能诊断、更广泛的 Runtime 观察点。此处为方向列表，不承诺交付时间。
 
+SDK 编译器使用 Kotlin 2.5.0。默认解析已发布的传输依赖，确保 JVM 宿主兼容性检查使用发布版本。需要联调相邻 io 和 msgtrans-kotlin 仓库时可传入 `-Pnetonstream.local=true`，仍须通过 `checkKotlin21Host`。
+
 SDK 中已有 Outbox、连接注册、更新检查、崩溃恢复、生命周期和运行时采集等测试。相关命令示例（在 SDK 目录执行）：
 
 ```bash

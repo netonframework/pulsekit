@@ -41,7 +41,7 @@ kotlinx-coroutines is 1.11.0.
 **0.2.1** (2026-10-09): on Linux the device and installation ids were never persisted on an account without
 `~/.local` (the store's directory chain was not created), so every start looked like a new device; msgtrans 0.3.0
 (zstd compression of incompressible payloads above about 1 KB failed in 0.2.0); `newId()` from `kotlin.uuid.Uuid`
-(secure random); the Kotlin/Native artifacts are built with Kotlin 2.4.20.
+(secure random); the Kotlin/Native artifacts are built with Kotlin 2.5.0.
 
 The capabilities are packages, not artifacts — whether one runs is `PulseConfig`'s decision
 (`analytics` / `apm` / `runtime`), and the linker strips what a build does not reach:

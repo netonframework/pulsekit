@@ -2,11 +2,10 @@ pluginManagement {
     repositories { gradlePluginPortal(); mavenCentral(); google() }
 }
 rootProject.name = "pulsekit-build"
-// The transport foundation. Consumed as sibling composite builds during development (~/projects/Neton/io and
-// msgtrans-kotlin) so everything compiles with one Kotlin/Native toolchain; the coordinates match the published
-// artifacts, so where the siblings are absent (CI, a lone checkout) they resolve from Maven Central instead.
+// Published transport artifacts retain the JVM metadata floor for older Android hosts.
+// Opt into sibling builds with -Pnetonstream.local=true when testing transport changes.
 for (sibling in listOf("../io", "../msgtrans-kotlin")) {
-    if (providers.gradleProperty("netonstream.local").orNull != "false" && file(sibling).isDirectory) includeBuild(sibling)
+    if (providers.gradleProperty("netonstream.local").orNull == "true" && file(sibling).isDirectory) includeBuild(sibling)
 }
 // The SDK itself, one artifact: com.netonstream:pulsekit. The root is named differently only so the
 // module can carry the product name (Gradle does not allow a subproject named like its root).
