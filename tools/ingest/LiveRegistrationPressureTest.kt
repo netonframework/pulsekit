@@ -23,27 +23,34 @@ class LiveRegistrationPressureTest {
             projectId = "pulse_ab25_1", platform = "android", packageName = "com.example.ab1",
             endpoint = "tcp://127.0.0.1:$port", buildNumber = 1, appVersion = "1.0",
         )
+        val rounds = System.getenv("PULSE_BLOCKED_ROUNDS")?.toInt() ?: 1
+        require(rounds in 1..10)
         runReactor {
-            val results = List(count) { index ->
-                async {
-                    val id = "overload-$index"
-                    withTimeoutOrNull(15_000) {
-                        try {
-                            MsgTransEventSink.connect(this, config, Identity(config.projectId, id, id)).close()
-                            "accepted"
-                        } catch (e: PulseResponseException) {
-                            "code-${e.code}"
-                        } catch (cancel: CancellationException) {
-                            throw cancel
-                        } catch (e: Exception) {
-                            e::class.simpleName ?: "error"
-                        }
-                    } ?: "timeout"
-                }
-            }.awaitAll()
-            println(results.groupingBy { it }.eachCount())
-            assertEquals(count - 257, results.count { it == "code-429" })
-            assertEquals(257, results.count { it == "timeout" })
+            repeat(rounds) { round ->
+                val results = List(count) { index ->
+                    async {
+                        val id = "overload-$round-$index"
+                        withTimeoutOrNull(15_000) {
+                            try {
+                                MsgTransEventSink.connect(this, config, Identity(config.projectId, id, id)).close()
+                                "accepted"
+                            } catch (e: PulseResponseException) {
+                                "code-${e.code}"
+                            } catch (cancel: CancellationException) {
+                                throw cancel
+                            } catch (e: Exception) {
+                                e::class.simpleName ?: "error"
+                            }
+                        } ?: "timeout"
+                    }
+                }.awaitAll()
+                println("round=$round ${results.groupingBy { it }.eachCount()}")
+                // Closed sockets still occupy buffered slots until the blocked handler drains.
+                val waiting = if (round == 0) 257 else 0
+                assertEquals(count - waiting, results.count { it == "code-429" })
+                assertEquals(waiting, results.count { it == "timeout" })
+                if (round + 1 < rounds) kotlinx.coroutines.delay(1_000)
+            }
         }
     }
 }
