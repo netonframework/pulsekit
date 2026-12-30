@@ -4,8 +4,8 @@ set -euo pipefail
 : "${PGDATABASE:?Select the isolated migrated database}"
 : "${PULSE_TEST_RUN:?Use the same unique run as LiveRecoveryTest}"
 : "${PULSE_TEST_SECONDS:?Set the same duration as LiveRecoveryTest}"
-[[ $PULSE_TEST_RUN =~ ^[a-z0-9]{4,24}$ && $PULSE_TEST_SECONDS =~ ^[1-9][0-9]{1,3}$ ]]
-(( PULSE_TEST_SECONDS >= 30 && PULSE_TEST_SECONDS <= 3600 ))
+[[ $PULSE_TEST_RUN =~ ^[a-z0-9]{4,24}$ && $PULSE_TEST_SECONDS =~ ^[1-9][0-9]{1,4}$ ]]
+(( PULSE_TEST_SECONDS >= 30 && PULSE_TEST_SECONDS <= 14400 ))
 for attempt in {1..30}; do
     counts=$(psql -XAtq --dbname="$PGDATABASE" -v ON_ERROR_STOP=1 -v run="$PULSE_TEST_RUN" -v seconds="$PULSE_TEST_SECONDS" <<'SQL'
 WITH expected AS (

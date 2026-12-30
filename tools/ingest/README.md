@@ -36,3 +36,25 @@ a 500 ms flush interval. Leave time for replay before the last update query.
 The database check compares the full sequence for each project and package,
 including unexpected rows, repeated names and repeated IDs. It proves persistence
 at the time of verification, not exactly-once network delivery.
+
+## Disconnect burst and dependency faults
+
+Use a disposable loopback application, never a shared Redis server. LiveDisconnectTest
+opens 1,280 registered TCP connections using the Pulse msgtrans sink, checks the
+first and last heartbeat, and closes them together. Launch the application with
+`NETON_IO_RESERVE_SELECT_FDS=1` on macOS when the kqueue listener coexists with
+a select-based client. Both processes need room for the sockets and the server
+must be able to allocate descriptors above 1,023.
+
+Run the complete gate from privchat-application after building the server binaries.
+It provisions its own fixtures, checks socket closure in PostgreSQL and Redis,
+temporarily denies LMOVE and LREM in the child Redis, injects PostgreSQL insert
+errors, then validates the complete event set and all four queue depths.
+
+```bash
+PULSE_TEST_SECONDS=7200 bash scripts/pulse-pressure-smoke.sh
+```
+
+The pressure gate accepts 90–14,400 one-second iterations per client. The direct
+LiveRecoveryTest minimum is 30. Use a new run ID for every invocation. Allow
+additional time for compilation, connection setup, replay and shutdown.

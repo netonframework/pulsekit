@@ -18,7 +18,7 @@ class LiveRecoveryTest {
         val port = requireNotNull(System.getenv("PULSE_TEST_PORT")).toInt()
         val run = requireNotNull(System.getenv("PULSE_TEST_RUN"))
         val seconds = requireNotNull(System.getenv("PULSE_TEST_SECONDS")).toInt()
-        require(port in 1024..65535 && seconds in 30..3600)
+        require(port in 1024..65535 && seconds in 30..14400)
         require(run.matches(Regex("[a-z0-9]{4,24}")))
         val directory = Files.createTempDirectory("pulse-recovery").toFile()
         try {
