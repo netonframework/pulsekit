@@ -11,6 +11,7 @@ import pulse.apm.Apm
 import pulse.apm.CrashReporter
 import pulse.apm.installUncaughtExceptionReporter
 import pulse.core.Identity
+import pulse.core.registrationRetryDelay
 import pulse.core.PulseClient
 import pulse.core.PulseConfig
 import pulse.core.InMemoryEventOutbox
@@ -151,8 +152,8 @@ class Pulse private constructor(
                         }
                     } catch (t: Throwable) {
                         if (!isActive) throw t
-                        delay(connectDelay)
-                        connectDelay = (connectDelay * 2)
+                        delay(registrationRetryDelay(connectDelay, t))
+                        connectDelay = (connectDelay.coerceAtMost(Long.MAX_VALUE / 2) * 2)
                             .coerceAtMost(config.retryMaxDelayMs.coerceAtLeast(100))
                     }
                 }

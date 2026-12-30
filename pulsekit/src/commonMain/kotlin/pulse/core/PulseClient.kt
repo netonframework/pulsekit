@@ -261,3 +261,14 @@ internal fun uploadRetryDelay(baseMs: Long, failure: Throwable): Long {
     if (failure !is PulseResponseException || failure.code != 503 || baseMs < 8_000) return baseMs
     return kotlin.random.Random.nextLong(6_000, 8_001)
 }
+
+// Keep exponential backoff on overload. Spread reconnects across the last
+// quarter of each window, bounding transient storage outages separately.
+internal fun registrationRetryDelay(baseMs: Long, failure: Throwable): Long {
+    val ceiling = when ((failure as? PulseResponseException)?.code) {
+        503 -> baseMs.coerceAtMost(8_000)
+        429 -> baseMs
+        else -> return baseMs
+    }
+    return ceiling - kotlin.random.Random.nextLong(ceiling / 4 + 1)
+}

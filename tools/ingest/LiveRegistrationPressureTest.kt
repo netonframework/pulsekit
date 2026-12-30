@@ -11,6 +11,7 @@ import pulse.core.PulseResponseException
 import pulse.transport.MsgTransEventSink
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** Opt-in only. Hold the isolated app's registration lookup blocked throughout the burst. */
 class LiveRegistrationPressureTest {
@@ -45,10 +46,13 @@ class LiveRegistrationPressureTest {
                     }
                 }.awaitAll()
                 println("round=$round ${results.groupingBy { it }.eachCount()}")
-                // Closed sockets still occupy buffered slots until the blocked handler drains.
-                val waiting = if (round == 0) 257 else 0
-                assertEquals(count - waiting, results.count { it == "code-429" })
-                assertEquals(waiting, results.count { it == "timeout" })
+                // The lock deadline must release the handler before the SDK times out.
+                // A slow burst may refill slots after the first 503.
+                val busy = results.count { it == "code-429" }
+                val unavailable = results.count { it == "code-503" }
+                assertEquals(count, busy + unavailable)
+                assertTrue(unavailable >= 257, "expected one handler and 256 queued registrations")
+                assertTrue(busy > 0, "burst did not saturate registration")
                 if (round + 1 < rounds) kotlinx.coroutines.delay(1_000)
             }
         }

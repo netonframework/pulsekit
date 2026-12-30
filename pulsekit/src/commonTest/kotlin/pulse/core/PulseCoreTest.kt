@@ -13,6 +13,16 @@ import kotlin.test.assertTrue
 
 class PulseCoreTest {
     @Test
+    fun registrationRetriesSpreadOverloadWithoutCappingOfflineBackoff() {
+        repeat(100) {
+            assertTrue(registrationRetryDelay(300_000, PulseResponseException(429, null)) in 225_000L..300_000L)
+            assertTrue(registrationRetryDelay(300_000, PulseResponseException(503, null)) in 6_000L..8_000L)
+            assertTrue(registrationRetryDelay(100, PulseResponseException(503, null)) in 75L..100L)
+        }
+        assertEquals(300_000L, registrationRetryDelay(300_000, Exception("offline")))
+    }
+
+    @Test
     fun onlyServiceUnavailableGetsShortJitteredRetries() {
         val busy = PulseResponseException(503, null)
         assertEquals(500L, uploadRetryDelay(500, busy))
