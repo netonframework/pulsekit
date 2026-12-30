@@ -34,6 +34,34 @@ class SqlDelightEventOutbox(
         }
     }
 
+    /** Pack adjacent observations behind a blocked head without buffering them in memory. */
+    internal fun appendBehindHead(payload: ByteArray, count: Int, now: Long, config: PulseConfig): Boolean {
+        if (count >= config.batchMaxEvents || payload.size >= config.batchMaxBytes) return false
+        return queries.transactionWithResult {
+            // Bound expiry skew to 15 seconds and at most 1% of retention.
+            val tail = queries.unsentTail(now - minOf(15_000L, maxAgeMs / 100)).executeAsOneOrNull()
+                ?: return@transactionWithResult false
+            if (tail.event_count + count > config.batchMaxEvents) return@transactionWithResult false
+            val merged = try {
+                val old = JsonEventCodec.decode(tail.payload)
+                val next = JsonEventCodec.decode(payload)
+                if (!JsonEventCodec.encode(old).contentEquals(tail.payload) ||
+                    old.identity != next.identity || old.batchId != tail.batch_id ||
+                    old.events.size.toLong() != tail.event_count || next.events.size != count
+                ) return@transactionWithResult false
+                JsonEventCodec.encode(old.copy(events = old.events + next.events))
+            } catch (_: IllegalArgumentException) {
+                return@transactionWithResult false
+            }
+            if (merged.size > config.batchMaxBytes) return@transactionWithResult false
+            val compression = if (merged.size >= config.compressionMinBytes) config.uploadCompression.wireCode
+                else UploadCompression.None.wireCode
+            queries.extendTail(merged, compression.toLong(), tail.event_count + count, tail.sequence)
+            enforceBounds()
+            true
+        }
+    }
+
     override fun oldestDue(nowMs: Long): OutboxBatch? = queries.oldestDue(nowMs) { sequence, batchId,
         payload, compression, eventCount, createdAt, nextAttemptAt, attemptCount ->
         OutboxBatch(sequence, batchId, payload, compression.toInt(), eventCount.toInt(), createdAt,

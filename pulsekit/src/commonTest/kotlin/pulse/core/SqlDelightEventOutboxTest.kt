@@ -38,6 +38,40 @@ class SqlDelightEventOutboxTest {
         }
     }
 
+    @Test
+    fun compactionPreservesFifoIdentityAndRetryBytesAcrossRestart() {
+        val dir = "${pulse.testTempRoot()}/pulse-outbox-${newId()}"
+        val now = nowMillis()
+        val config = PulseConfig("p", "tcp://localhost:6000", batchMaxEvents = 2)
+        fun payload(id: String, user: String = "u") = JsonEventCodec.encode(EventBatch(
+            WireIdentity("p", "i", "d", user),
+            listOf(Event(id, now, "s", EventKind.Analytics, id)), id,
+        ))
+        try {
+            SqlDelightEventOutbox(dir).use { box ->
+                box.enqueue("a", payload("a"), 0, 1, now)
+                assertFalse(box.appendBehindHead(payload("b"), 1, now, config))
+                box.enqueue("b", payload("b"), 0, 1, now)
+                assertFalse(box.appendBehindHead(payload("c", "other"), 1, now, config))
+                assertFalse(box.appendBehindHead(payload("c"), 1, now + 16_000, config))
+                assertFalse(box.appendBehindHead(payload("c"), 1, now, config.copy(batchMaxBytes = payload("c").size + 1)))
+                assertTrue(box.appendBehindHead(payload("c"), 1, now, config))
+                assertFalse(box.appendBehindHead(payload("d"), 1, now, config))
+            }
+            SqlDelightEventOutbox(dir).use { box ->
+                val head = checkNotNull(box.oldestDue(now))
+                assertTrue(head.payload.contentEquals(payload("a")))
+                box.acknowledge(head.sequence)
+                val tail = checkNotNull(box.oldestDue(now))
+                assertEquals("b", tail.batchId)
+                assertEquals(2, tail.eventCount)
+                assertEquals(listOf("b", "c"), JsonEventCodec.decode(tail.payload).events.map { it.id })
+            }
+        } finally {
+            deleteTestDirectory(dir)
+        }
+    }
+
     private inline fun <T : EventOutbox, R> T.use(block: (T) -> R): R =
         try { block(this) } finally { close() }
 }

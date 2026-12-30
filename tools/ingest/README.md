@@ -60,3 +60,9 @@ LiveRecoveryTest minimum is 30. Use a new run ID for every invocation. Allow
 additional time for compilation, connection setup, replay and shutdown.
 
 LiveRecoveryTest uses an isolated temporary JVM home for its device and installation IDs and the test JDBC SQLite driver for each project's outbox. Run one test per worker JVM. Two replicas should use separate worker JVMs, distinct run IDs and distinct ingest ports. Each worker represents one installation across the three projects. After shutdown the test requires each SQLite outbox to exist and contain zero pending batches. Keep the PostgreSQL check separate. An empty outbox only proves that the server accepted the batches. If the 30-second check fails, record the first result before rechecking after the shared queue drains.
+
+### Registration isolation
+
+Use two disposable instances sharing the same application database and Redis, with separate PULSE_CONSUMER_ID values. Run LiveHeartbeatTest with PULSE_TEST_PORT and PULSE_SECOND_PORT set to their loopback ingest ports. The second connection replaces the first, three old heartbeats must receive 403 and the new connection must still respond.
+
+LiveRegistrationPressureTest requires an otherwise idle, isolated instance and a blocked registration table. Hold an ACCESS EXCLUSIVE lock on pulse_client_connections in a dedicated test transaction until the worker finishes. Set PULSE_BLOCKED_CONNECTS=384 and PULSE_TEST_PORT. Run only this test with the same Gradle flags as LiveRecoveryTest. The connection handler processes one request and buffers 256. Expect 127 overload replies and 257 client timeouts at 15 seconds. Release the lock and check for open registration rows after callbacks drain. This tests the application registration channel, not TCP capacity.

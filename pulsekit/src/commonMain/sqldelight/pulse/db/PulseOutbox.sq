@@ -50,3 +50,15 @@ SELECT COALESCE(SUM(length(payload)), 0) FROM pulse_outbox;
 
 allBatchIds:
 SELECT batch_id FROM pulse_outbox ORDER BY sequence ASC;
+
+-- The FIFO sender may already have exposed the head to the server, even
+-- when a crash prevented recording a retry. Only extend a later, unsent row.
+unsentTail:
+SELECT sequence, batch_id, payload, event_count FROM pulse_outbox
+WHERE sequence = (SELECT MAX(sequence) FROM pulse_outbox)
+  AND sequence > (SELECT MIN(sequence) FROM pulse_outbox)
+  AND attempt_count = 0 AND created_at >= ?;
+
+extendTail:
+UPDATE pulse_outbox SET payload = ?, compression = ?, event_count = ?
+WHERE sequence = ?;

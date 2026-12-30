@@ -119,16 +119,22 @@ class PulseClient(
             outbox.acknowledge(pending.sequence)
             // Drain recovered backlog without waiting another flush interval. Conflation keeps
             // this at one wake-up even when producers are also active.
-            if (outbox.hasPending() || buffer.size > 0) wake.trySend(Unit)
+            retryBacklog = outbox.hasPending()
+            if (retryBacklog || buffer.size > 0) wake.trySend(Unit)
         } catch (t: CancellationException) {
             throw t
         } catch (t: Throwable) {
-            outbox.markRetry(pending.sequence, nowMillis() + retryDelay(pending.attemptCount))
+            retryBacklog = true
+            val delayMs = uploadRetryDelay(retryDelay(pending.attemptCount), t)
+            outbox.markRetry(pending.sequence, nowMillis() + delayMs)
             // Move the rest of the memory buffer into durable storage even while the oldest row
             // is waiting for its retry deadline. FIFO delivery remains owned by the outbox.
             if (buffer.size > 0) wake.trySend(Unit)
         }
     }
+
+    // Accessed under flushMutex. The SQL predicate remains authoritative.
+    private var retryBacklog = false
 
     private fun persistBufferedEvents(now: Long) {
         outbox.prune(now)
@@ -139,6 +145,9 @@ class PulseClient(
             } else {
                 UploadCompression.None.wireCode
             }
+            if (retryBacklog && outbox is SqlDelightEventOutbox && codec === JsonEventCodec &&
+                outbox.appendBehindHead(batch.payload, batch.eventCount, now, config)
+            ) continue
             outbox.enqueue(batch.id, batch.payload, compression, eventCount = batch.eventCount, nowMs = now)
         }
     }
@@ -244,4 +253,11 @@ class PulseClient(
         }
     }
 
+}
+
+// An explicit service-unavailable reply proves the transport is reachable.
+// Keep normal exponential backoff for offline devices and rate limiting.
+internal fun uploadRetryDelay(baseMs: Long, failure: Throwable): Long {
+    if (failure !is PulseResponseException || failure.code != 503 || baseMs < 8_000) return baseMs
+    return kotlin.random.Random.nextLong(6_000, 8_001)
 }

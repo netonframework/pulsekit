@@ -12,6 +12,15 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class PulseCoreTest {
+    @Test
+    fun onlyServiceUnavailableGetsShortJitteredRetries() {
+        val busy = PulseResponseException(503, null)
+        assertEquals(500L, uploadRetryDelay(500, busy))
+        repeat(100) { assertTrue(uploadRetryDelay(300_000, busy) in 6_000L..8_000L) }
+        assertEquals(300_000L, uploadRetryDelay(300_000, PulseResponseException(429, null)))
+        assertEquals(300_000L, uploadRetryDelay(300_000, Exception("offline")))
+    }
+
 
     @Test
     fun bufferDropsOldestWhenFull() {
