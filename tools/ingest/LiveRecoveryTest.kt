@@ -1,6 +1,7 @@
 package pulse
 
 import java.nio.file.Files
+import java.sql.DriverManager
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlinx.coroutines.coroutineScope
@@ -21,7 +22,13 @@ class LiveRecoveryTest {
         require(port in 1024..65535 && seconds in 30..14400)
         require(run.matches(Regex("[a-z0-9]{4,24}")))
         val directory = Files.createTempDirectory("pulse-recovery").toFile()
+        // On plain JVM the identity store is independent of config.storageDir.
+        // Each live test worker represents one installation across three projects.
+        val originalHome = System.getProperty("user.home")
+        val originalDriver = pulse.core.testSqliteDriver
         try {
+            System.setProperty("user.home", directory.absolutePath)
+            installTestSqlite()
             runReactor {
                 withTimeout((seconds + 120) * 1000L) {
                     coroutineScope {
@@ -33,7 +40,7 @@ class LiveRecoveryTest {
                                 packageName = "com.example.ab$id",
                                 buildNumber = 1,
                                 appVersion = "1.0",
-                                storageDir = directory.resolve(id.toString()).absolutePath,
+                                storageDir = directory.resolve(id.toString()).apply { mkdirs() }.absolutePath,
                                 flushIntervalMs = 500,
                             )
                             val client = Pulse.start(this, config)
@@ -52,11 +59,23 @@ class LiveRecoveryTest {
                             } finally {
                                 client.stop()
                             }
+                            val db = directory.resolve("$id/${pulse.core.OUTBOX_DATABASE_NAME}")
+                            check(db.isFile) { "SQLite outbox missing for client $id" }
+                            DriverManager.getConnection("jdbc:sqlite:$db").use { connection ->
+                                connection.createStatement().use { statement ->
+                                    statement.executeQuery("SELECT COUNT(*) FROM pulse_outbox").use { rows ->
+                                        check(rows.next())
+                                        assertEquals(0, rows.getInt(1), "Pending outbox for client $id")
+                                    }
+                                }
+                            }
                         }
                     }
                 }
             }
         } finally {
+            pulse.core.testSqliteDriver = originalDriver
+            if (originalHome == null) System.clearProperty("user.home") else System.setProperty("user.home", originalHome)
             directory.deleteRecursively()
         }
     }

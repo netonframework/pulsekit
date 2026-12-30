@@ -58,3 +58,5 @@ PULSE_TEST_SECONDS=7200 bash scripts/pulse-pressure-smoke.sh
 The pressure gate accepts 90–14,400 one-second iterations per client. The direct
 LiveRecoveryTest minimum is 30. Use a new run ID for every invocation. Allow
 additional time for compilation, connection setup, replay and shutdown.
+
+LiveRecoveryTest uses an isolated temporary JVM home for its device and installation IDs and the test JDBC SQLite driver for each project's outbox. Run one test per worker JVM. Two replicas should use separate worker JVMs, distinct run IDs and distinct ingest ports. Each worker represents one installation across the three projects. After shutdown the test requires each SQLite outbox to exist and contain zero pending batches. Keep the PostgreSQL check separate. An empty outbox only proves that the server accepted the batches. If the 30-second check fails, record the first result before rechecking after the shared queue drains.
