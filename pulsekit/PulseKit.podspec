@@ -1,6 +1,6 @@
 Pod::Spec.new do |spec|
     spec.name                     = 'PulseKit'
-    spec.version                  = '0.3.1'
+    spec.version                  = '0.3.2'
     spec.homepage                 = 'https://github.com/netonframework/pulsekit'
     spec.source                   = { :http=> ''}
     spec.authors                  = { 'zoujiaqing' => 'zoujiaqing@gmail.com' }

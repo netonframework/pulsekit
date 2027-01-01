@@ -6,6 +6,13 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 class PulseEndpointTest {
+    @Test
+    fun secureEndpointKeepsItsScheme() {
+        val address = "tls://platform.weey.chat:6000"
+        assertEquals(address, PulseConfig("test", address).server.toString())
+        assertFailsWith<IllegalArgumentException> { PulseEndpoint.parse("tls://user@host:6000") }
+    }
+
 
     @Test
     fun hostAndPort() {

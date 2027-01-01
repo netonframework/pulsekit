@@ -127,6 +127,7 @@ kotlin {
             api("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
             api("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
             api("com.netonstream:msgtrans:0.5.1")
+            implementation("com.netonstream:tls:0.3.1")
         }
         getByName("systemSqliteMain").dependencies {
             implementation("app.cash.sqldelight:native-driver:2.2.1")

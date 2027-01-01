@@ -147,7 +147,7 @@ class MsgTransEventSink private constructor(
         check(!closed) { "Pulse event sink is closed" }
         conn?.let { return@withLock it }
         val connection = Transport.connect(
-            scope, config.server.host, config.server.port,
+            scope, config.server.clientTransport(),
             ConnectionConfig(requestTimeoutMillis = 15_000, maxInFlightRequests = 8),
         )
         try {

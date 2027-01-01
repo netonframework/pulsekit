@@ -5,7 +5,7 @@ package pulse.core
  *
  * One string rather than host and port so that every place an endpoint is configured — a build
  * property, Info.plist, an environment variable — holds a single value that cannot be half
- * updated, and so that a transport other than TCP can be added later without changing a signature.
+ * updated, and so TLS and plaintext are never selected by guessing the port.
  *
  * The rules are strict on purpose. This is a connection address, not an API URL: a path, a query
  * or credentials in it are a configuration mistake, and silently ignoring them would hide that.
@@ -27,7 +27,7 @@ class PulseEndpoint private constructor(
         const val DEFAULT_PORT = 6000
 
         /** Transports the SDK can open today. msgtrans has more; each needs its client wired in. */
-        val SUPPORTED_SCHEMES: Set<String> = setOf("tcp")
+        val SUPPORTED_SCHEMES: Set<String> = setOf("tcp", "tls")
 
         /** Parses [endpoint]; throws [IllegalArgumentException] naming what is wrong with it. */
         fun parse(endpoint: String): PulseEndpoint {
